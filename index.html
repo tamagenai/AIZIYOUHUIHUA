@@ -15,14 +15,14 @@
     
     /* チャットエリアのスタイル */
     #chatBox { background-color: #fff; height: 400px; overflow-y: auto; padding: 20px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 15px; display: flex; flex-direction: column; gap: 15px; }
-    .message { max-width: 80%; padding: 12px 16px; border-radius: 20px; font-size: 18px; line-height: 1.4; position: relative; word-wrap: break-word; }
+    .message { max-width: 80%; padding: 12px 16px; border-radius: 20px; font-size: 18px; line-height: 1.4; position: relative; word-wrap: break-word; white-space: pre-wrap; }
     .msg-ai { background-color: #e4e6eb; color: #050505; align-self: flex-start; border-bottom-left-radius: 4px; }
     .msg-user { background-color: #0084ff; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
     .msg-speaker { font-size: 12px; color: #666; margin-bottom: 4px; }
     .msg-ai-wrapper { align-self: flex-start; max-width: 80%; }
     .msg-user-wrapper { align-self: flex-end; max-width: 80%; text-align: right; }
     
-    /* ★吹き出しをクリック可能にするスタイル */
+    /* 吹き出しをクリック可能にするスタイル */
     .clickable-bubble { cursor: pointer; transition: opacity 0.2s; }
     .clickable-bubble:hover { opacity: 0.8; }
     
@@ -32,10 +32,12 @@
     button { background-color: #0084ff; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 20px; cursor: pointer; font-weight: bold; }
     button:hover { background-color: #0073e6; }
     button:disabled { background-color: #ccc; cursor: not-allowed; }
-    .mic-btn { background-color: #e74c3c; border-radius: 50%; width: 50px; height: 50px; padding: 0; display: flex; justify-content: center; align-items: center; font-size: 20px; }
+    
+    /* マイクボタン（トグル切り替え用） */
+    .mic-btn { background-color: #e74c3c; border-radius: 50%; width: 50px; height: 50px; padding: 0; display: flex; justify-content: center; align-items: center; font-size: 20px; transition: background-color 0.3s; }
     .mic-btn:hover { background-color: #c0392b; }
-    .recording { animation: pulse 1.5s infinite; }
-    @keyframes pulse { 0% { background-color: #e74c3c; } 50% { background-color: #ff7675; } 100% { background-color: #e74c3c; } }
+    .recording { background-color: #2ecc71 !important; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0% { background-color: #2ecc71; } 50% { background-color: #27ae60; } 100% { background-color: #2ecc71; } }
     
     /* 履歴エリアのスタイル */
     #historyArea { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
@@ -56,7 +58,6 @@
         <option value="">読み込み中...</option>
       </select>
     </div>
-    <!-- ★テーマ選択ドロップダウンを追加 -->
     <div class="control-group">
       <label for="themeSelect">📝 テーマ:</label>
       <select id="themeSelect" onchange="startConversation()">
@@ -74,7 +75,8 @@
       ※「结束」と送信すると会話を終了し、評価を表示します
     </div>
     <div class="input-area">
-      <button class="mic-btn" id="micBtn" onclick="startSpeechRecognition()" title="音声入力">🎤</button>
+      <!-- ★音声入力ボタンを toggleSpeechRecognition に変更し、 title を追加しました -->
+      <button class="mic-btn" id="micBtn" onclick="toggleSpeechRecognition()" title="音声入力を開始">🎤</button>
       <textarea id="userAnswer" placeholder="中国語で返答を入力... (Enterで送信)"></textarea>
       <button id="submitBtn" onclick="sendMessage()">送信</button>
     </div>
@@ -89,7 +91,6 @@
   </div>
   
   <script>
-    // ★★★ ここに第2号GASのデプロイURLを貼り付けてください ★★★
     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbx7e8VbyKxh6ZRetVBxzPN7FNNgI672R5lQShERPTLT_8XpyBzbC45Q4-WmJMD3pNM0/exec';
     
     let currentSheetData = []; 
@@ -98,6 +99,13 @@
     let apiHistory = []; 
     let displayHistory = []; 
     let isProcessing = false;
+
+    // ★長い音声の自動消滅（ガベージコレクション）を防ぐためのグローバル配列
+    let activeUtterances = [];
+
+    // ★音声認識のインスタンスを管理するグローバル変数
+    let recognitionInstance = null;
+    let isRecording = false;
 
     async function fetchFromGAS(payload) {
       try {
@@ -148,7 +156,6 @@
       if (data && data.data && data.data.length > 0) {
         currentSheetData = data.data;
         
-        // ★テーマ選択ドロップダウンにデータをセット
         themeSelect.innerHTML = '';
         currentSheetData.forEach((item, index) => {
           const option = document.createElement('option');
@@ -157,7 +164,6 @@
           themeSelect.appendChild(option);
         });
         
-        // 最初のテーマで会話開始
         startConversation();
       } else {
         themeSelect.innerHTML = '<option value="">データがありません</option>';
@@ -172,12 +178,11 @@
         alert('このシートの最後のテーマまで終わりました！最初に戻ります。');
         currentIndex = 0;
       }
-      themeSelect.value = currentIndex; // ドロップダウンの表示も更新
+      themeSelect.value = currentIndex;
       startConversation();
     }
 
     function startConversation() {
-      // ★選択されたテーマのインデックスを取得
       const themeSelect = document.getElementById('themeSelect');
       if (!themeSelect.value) return;
       currentIndex = parseInt(themeSelect.value, 10);
@@ -205,9 +210,8 @@
         const bubble = document.createElement('div');
         
         speakerLabel.className = 'msg-speaker';
-        // ★クリック可能にするためのクラスを追加
         bubble.className = 'message clickable-bubble'; 
-        bubble.title = "クリックして音声を聞く"; // マウスを乗せた時のヒント
+        bubble.title = "クリックして音声を聞く";
         
         if (msg.speaker === 'AI') {
           wrapper.className = 'msg-ai-wrapper';
@@ -221,7 +225,6 @@
         
         bubble.textContent = msg.text;
         
-        // ★吹き出しをクリックした時に音声を再生する処理
         bubble.onclick = function() {
           speakChinese(msg.text);
         };
@@ -235,6 +238,11 @@
     }
 
     async function sendMessage() {
+      // 送信時に、もし音声入力中なら強制停止させる
+      if (isRecording && recognitionInstance) {
+        recognitionInstance.stop();
+      }
+
       const text = document.getElementById('userAnswer').value.trim();
       if (!text) return;
       
@@ -243,7 +251,6 @@
       displayHistory.push({ speaker: 'You', text: text });
       renderChat();
       
-      // ★自分が送信した文章も音声で読み上げる
       speakChinese(text);
       
       if (text === '结束') {
@@ -322,36 +329,127 @@
       });
     }
 
+    // ★ 長文でも途切れずに最後まで美しく読み上げるための改良関数
     function speakChinese(text) {
-      // ★現在再生中の音声があればキャンセルして、すぐに新しい音声を読み上げる
+      // 再生中音声をすべて停止し、メモリ保持用の配列をリセット
       window.speechSynthesis.cancel();
+      activeUtterances = [];
       
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'zh-CN';
-      utterance.rate = 0.8;
-      window.speechSynthesis.speak(utterance);
+      // 1行目（中国語部分）のみ抽出
+      const chineseText = text.split('\n')[0].trim();
+      if (!chineseText) return;
+      
+      // 句読点（。？！，、,.!?）で文章を分割して配列化
+      const chunks = chineseText.split(/([。？！，、\.\?\!,])/g);
+      let textBlocks = [];
+      let tempBlock = "";
+      
+      for (let i = 0; i < chunks.length; i++) {
+        if (!chunks[i]) continue;
+        // 句読点自体の場合は、直前のテキストにドッキング
+        if (/[。？！，、\.\?\!,]/.test(chunks[i])) {
+          tempBlock += chunks[i];
+          textBlocks.push(tempBlock);
+          tempBlock = "";
+        } else {
+          if (tempBlock) {
+            textBlocks.push(tempBlock);
+          }
+          tempBlock = chunks[i];
+        }
+      }
+      if (tempBlock) {
+        textBlocks.push(tempBlock);
+      }
+      
+      const speechBlocks = textBlocks.map(b => b.trim()).filter(b => b.length > 0);
+      
+      // 句読点ごとのブロックを順番にSpeechSynthesisの再生キューへ登録
+      speechBlocks.forEach(block => {
+        const utterance = new SpeechSynthesisUtterance(block);
+        utterance.lang = 'zh-CN';
+        utterance.rate = 0.8;
+        
+        // ★重要：グローバル配列に保持することで再生中のガベージコレクションを防ぐ
+        activeUtterances.push(utterance);
+        
+        window.speechSynthesis.speak(utterance);
+      });
     }
     
-    function startSpeechRecognition() {
-      if (!('webkitSpeechRecognition' in window)) {
+    // ★ 音声入力を長文対応・トグル停止式に変更した新しい関数
+    function toggleSpeechRecognition() {
+      const micBtn = document.getElementById('micBtn');
+      const userAnswerArea = document.getElementById('userAnswer');
+      
+      if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
         alert('お使いのブラウザは音声入力に対応していません。Google Chromeをご利用ください。');
         return;
       }
-      const recognition = new webkitSpeechRecognition();
-      recognition.lang = 'zh-CN';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
       
-      const micBtn = document.getElementById('micBtn');
-      micBtn.classList.add('recording');
+      // すでに録音中の場合は「停止ボタン」として機能させ、終了する
+      if (isRecording) {
+        if (recognitionInstance) {
+          recognitionInstance.stop(); // 録音を終了する（onendが自動的に呼ばれます）
+        }
+        return;
+      }
       
-      recognition.onresult = function(event) {
-        document.getElementById('userAnswer').value = event.results[0][0].transcript;
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognitionInstance = new SpeechRecognition();
+      
+      // ★ 音声認識プロパティを長文用に最適化
+      recognitionInstance.lang = 'zh-CN';
+      recognitionInstance.continuous = true;     // ユーザーが話し終えるまで録音を止めない設定
+      recognitionInstance.interimResults = true;  // 話している途中でも画面に文字を反映させる設定
+      
+      let baseText = userAnswerArea.value; // すでに何か入力されていた場合、それを消さずに後ろに追記する
+      
+      recognitionInstance.onstart = function() {
+        isRecording = true;
+        micBtn.classList.add('recording');
+        micBtn.innerHTML = '⏹️'; // アイコンを「停止（四角）」に変更
+        micBtn.title = "音声入力を完了して確定する";
+        userAnswerArea.placeholder = "音声入力中...（話し終えたら ⏹️ を押してください）";
       };
-      recognition.onerror = function(event) { alert('音声認識エラー: ' + event.error); };
-      recognition.onend = function() { micBtn.classList.remove('recording'); };
       
-      recognition.start();
+      recognitionInstance.onresult = function(event) {
+        let interimTranscript = '';
+        let finalTranscript = '';
+        
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          } else {
+            interimTranscript += event.results[i][0].transcript;
+          }
+        }
+        
+        // テキストエリアに「それまで入力されていた文 + 今回確定した音声 + 途中認識中の音声」をリアルタイムに合成して表示
+        userAnswerArea.value = baseText + finalTranscript + interimTranscript;
+        
+        // 確定した部分がある場合は、ベーステキストを更新して二重追加を防ぐ
+        if (finalTranscript) {
+          baseText += finalTranscript;
+        }
+      };
+      
+      recognitionInstance.onerror = function(event) {
+        // 音が検出されなかったなどの些細なエラーは無視し、それ以外はアラートを表示
+        if (event.error !== 'no-speech') {
+          alert('音声認識エラー: ' + event.error);
+        }
+      };
+      
+      recognitionInstance.onend = function() {
+        isRecording = false;
+        micBtn.classList.remove('recording');
+        micBtn.innerHTML = '🎤'; // アイコンを元に戻す
+        micBtn.title = "音声入力を開始";
+        userAnswerArea.placeholder = "中国語で返答を入力... (Enterで送信)";
+      };
+      
+      recognitionInstance.start();
     }
   </script>
 </body>
