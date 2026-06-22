@@ -7,6 +7,15 @@
   <style>
     body { font-family: 'Hiragino Sans', 'Meiryo', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f0f2f5; color: #333; }
     
+    /* ログイン画面のスタイル */
+    #loginArea { background-color: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 400px; margin: 100px auto; text-align: center; }
+    .login-input-group { margin-bottom: 15px; text-align: left; }
+    .login-input-group label { font-weight: bold; font-size: 14px; }
+    .login-input-group input { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 16px; }
+    .login-btn { width: 100%; background-color: #0084ff; padding: 12px; border-radius: 5px; border: none; color: white; font-weight: bold; cursor: pointer; font-size: 16px; }
+    .login-btn:hover { background-color: #0073e6; }
+    .login-btn:disabled { background-color: #ccc; }
+
     /* ヘッダー（選択エリア）のスタイル調整 */
     .header-controls { background-color: #fff; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
     .control-group { display: flex; align-items: center; gap: 10px; }
@@ -46,48 +55,75 @@
     .copy-btn:hover { background-color: #219653; }
     .next-btn { background-color: #f39c12; width: 100%; }
     .next-btn:hover { background-color: #d68910; }
+
+    /* ログアウトボタン */
+    .logout-btn { background-color: #7f8c8d; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-size: 14px; margin-top: 20px; width: 100%; }
+    .logout-btn:hover { background-color: #95a5a6; }
   </style>
 </head>
 <body>
-  <h1 style="text-align: center; font-size: 24px;">🗣️ 中国語 会話練習アプリ</h1>
-  
-  <div class="header-controls">
-    <div class="control-group">
-      <label for="sheetSelect">📂 シート:</label>
-      <select id="sheetSelect" onchange="loadSheetData()">
-        <option value="">読み込み中...</option>
-      </select>
+
+  <!-- ★ 1. ログイン画面（初期表示用） -->
+  <div id="loginArea" style="display:none;">
+    <h2>🔐 ログイン</h2>
+    <p style="font-size: 14px; color: #666; margin-bottom: 20px;">配布されたユーザーIDとパスワードを入力してください。</p>
+    <div class="login-input-group">
+      <label for="userIdInput">ユーザーID:</label>
+      <input type="text" id="userIdInput" placeholder="IDを入力">
     </div>
-    <div class="control-group">
-      <label for="themeSelect">📝 テーマ:</label>
-      <select id="themeSelect" onchange="startConversation()">
-        <option value="">シートを選択してください</option>
-      </select>
+    <div class="login-input-group">
+      <label for="passwordInput">パスワード:</label>
+      <input type="password" id="passwordInput" placeholder="パスワードを入力">
     </div>
-  </div>
-  
-  <!-- チャットエリア -->
-  <div id="learningArea">
-    <div id="chatBox"></div>
-    
-    <div style="font-size: 12px; color: #666; margin-bottom: 5px; text-align: right;">
-      ※吹き出しをクリックすると音声が流れます<br>
-      ※「结束」と送信すると会話を終了し、評価を表示します
-    </div>
-    <div class="input-area">
-      <!-- ★音声入力ボタンを toggleSpeechRecognition に変更し、 title を追加しました -->
-      <button class="mic-btn" id="micBtn" onclick="toggleSpeechRecognition()" title="音声入力を開始">🎤</button>
-      <textarea id="userAnswer" placeholder="中国語で返答を入力... (Enterで送信)"></textarea>
-      <button id="submitBtn" onclick="sendMessage()">送信</button>
-    </div>
+    <button onclick="handleLogin()" id="loginBtn" class="login-btn">ログイン</button>
   </div>
 
-  <!-- 履歴（結果）エリア -->
-  <div id="historyArea" style="display:none;">
-    <h2 style="margin-top: 0;">📊 会話終了！学習記録</h2>
-    <div id="historyContent"></div>
-    <button class="copy-btn" onclick="copyHistory()">📋 記録をクリップボードにコピー</button>
-    <button class="next-btn" onclick="nextTheme()">🔄 次のテーマで会話を始める</button>
+  <!-- ★ 2. メインコンテンツ（認証後に表示） -->
+  <div id="appContainer" style="display:none;">
+    <h1 style="text-align: center; font-size: 24px;">🗣️ 中国語 会話練習アプリ</h1>
+    
+    <div class="header-controls">
+      <div class="control-group">
+        <label for="sheetSelect">📂 シート:</label>
+        <select id="sheetSelect" onchange="loadSheetData()">
+          <option value="">読み込み中...</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label for="themeSelect">📝 テーマ:</label>
+        <select id="themeSelect" onchange="startConversation()">
+          <option value="">シートを選択してください</option>
+        </select>
+      </div>
+    </div>
+    
+    <!-- チャットエリア -->
+    <div id="learningArea">
+      <div id="chatBox"></div>
+      
+      <div style="font-size: 12px; color: #666; margin-bottom: 5px; text-align: right;">
+        ※吹き出しをクリックすると音声が流れます<br>
+        ※「结束」と送信すると会話を終了し、評価を表示します
+      </div>
+      <div class="input-area">
+        <button class="mic-btn" id="micBtn" onclick="toggleSpeechRecognition()" title="音声入力を開始">🎤</button>
+        <textarea id="userAnswer" placeholder="中国語で返答を入力... (Enterで送信)"></textarea>
+        <button id="submitBtn" onclick="sendMessage()">送信</button>
+      </div>
+    </div>
+
+    <!-- 履歴（結果）エリア -->
+    <div id="historyArea" style="display:none;">
+      <h2 style="margin-top: 0;">📊 会話終了！学習記録</h2>
+      <div id="historyContent"></div>
+      <button class="copy-btn" onclick="copyHistory()">📋 記録をクリップボードにコピー</button>
+      <button class="next-btn" onclick="nextTheme()">🔄 次のテーマで会話を始める</button>
+    </div>
+
+    <!-- ログアウトエリア -->
+    <div style="text-align: center;">
+      <button class="logout-btn" onclick="handleLogout()">🚪 ログアウト</button>
+    </div>
   </div>
   
   <script>
@@ -100,21 +136,39 @@
     let displayHistory = []; 
     let isProcessing = false;
 
-    // ★長い音声の自動消滅（ガベージコレクション）を防ぐためのグローバル配列
+    // 長い音声の自動消滅（ガベージコレクション）を防ぐためのグローバル配列
     let activeUtterances = [];
 
-    // ★音声認識のインスタンスを管理するグローバル変数
+    // 音声認識のインスタンスを管理するグローバル変数
     let recognitionInstance = null;
     let isRecording = false;
 
+    // ★ ログインユーザー情報を格納する変数
+    let authUser = { id: '', password: '' };
+
     async function fetchFromGAS(payload) {
+      // ★ 全てのリクエストに認証用のIDとパスワードを混ぜる
+      const payloadWithAuth = {
+        ...payload,
+        userId: authUser.id,
+        password: authUser.password
+      };
+
       try {
         const response = await fetch(GAS_WEB_APP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payloadWithAuth)
         });
         const data = await response.json();
+        
+        // ★ 認証エラーが発生した場合はログイン画面に戻す
+        if (data.error === "AUTH_ERROR") {
+          alert("認証エラー: " + data.reason);
+          handleLogout();
+          return null;
+        }
+
         if (data.error) throw new Error(data.error);
         return data;
       } catch (error) {
@@ -123,7 +177,92 @@
       }
     }
     
+    // ★ ページ読み込み時の処理（自動ログイン対応）
     window.onload = async function() {
+      const savedId = localStorage.getItem('chineseApp_userId');
+      const savedPw = localStorage.getItem('chineseApp_password');
+
+      if (savedId && savedPw) {
+        authUser.id = savedId;
+        authUser.password = savedPw;
+        
+        // ログインを検証する
+        const data = await fetchFromGAS({ action: 'login' });
+        if (data && data.success) {
+          showApp();
+          await loadSheets();
+        } else {
+          handleLogout();
+        }
+      } else {
+        showLogin();
+      }
+      
+      document.getElementById('userAnswer').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (!isProcessing) sendMessage();
+        }
+      });
+    };
+
+    // ★ ログインボタン押下時の処理
+    async function handleLogin() {
+      const idInput = document.getElementById('userIdInput').value.trim();
+      const pwInput = document.getElementById('passwordInput').value.trim();
+
+      if (!idInput || !pwInput) {
+        alert("IDとパスワードを入力してください。");
+        return;
+      }
+
+      const loginBtn = document.getElementById('loginBtn');
+      loginBtn.disabled = true;
+      loginBtn.textContent = "ログイン中...";
+
+      authUser.id = idInput;
+      authUser.password = pwInput;
+
+      const data = await fetchFromGAS({ action: 'login' });
+      if (data && data.success) {
+        localStorage.setItem('chineseApp_userId', idInput);
+        localStorage.setItem('chineseApp_password', pwInput);
+        showApp();
+        await loadSheets();
+      } else {
+        authUser.id = '';
+        authUser.password = '';
+      }
+
+      loginBtn.disabled = false;
+      loginBtn.textContent = "ログイン";
+    }
+
+    // ★ ログアウト処理
+    function handleLogout() {
+      localStorage.removeItem('chineseApp_userId');
+      localStorage.removeItem('chineseApp_password');
+      authUser.id = '';
+      authUser.password = '';
+      
+      document.getElementById('userIdInput').value = '';
+      document.getElementById('passwordInput').value = '';
+      
+      showLogin();
+    }
+
+    function showLogin() {
+      document.getElementById('loginArea').style.display = 'block';
+      document.getElementById('appContainer').style.display = 'none';
+    }
+
+    function showApp() {
+      document.getElementById('loginArea').style.display = 'none';
+      document.getElementById('appContainer').style.display = 'block';
+    }
+
+    // アプリ初期化用（シート読み込み）
+    async function loadSheets() {
       const data = await fetchFromGAS({ action: 'getSheets' });
       if (data && data.sheets) {
         const select = document.getElementById('sheetSelect');
@@ -136,14 +275,7 @@
         });
         if(data.sheets.length > 0) await loadSheetData();
       }
-      
-      document.getElementById('userAnswer').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          if (!isProcessing) sendMessage();
-        }
-      });
-    };
+    }
     
     async function loadSheetData() {
       const sheetName = document.getElementById('sheetSelect').value;
@@ -238,7 +370,6 @@
     }
 
     async function sendMessage() {
-      // 送信時に、もし音声入力中なら強制停止させる
       if (isRecording && recognitionInstance) {
         recognitionInstance.stop();
       }
@@ -329,24 +460,20 @@
       });
     }
 
-    // ★ 長文でも途切れずに最後まで美しく読み上げるための改良関数
+    // 長文でも途切れずに最後まで美しく読み上げるための関数
     function speakChinese(text) {
-      // 再生中音声をすべて停止し、メモリ保持用の配列をリセット
       window.speechSynthesis.cancel();
       activeUtterances = [];
       
-      // 1行目（中国語部分）のみ抽出
       const chineseText = text.split('\n')[0].trim();
       if (!chineseText) return;
       
-      // 句読点（。？！，、,.!?）で文章を分割して配列化
       const chunks = chineseText.split(/([。？！，、\.\?\!,])/g);
       let textBlocks = [];
       let tempBlock = "";
       
       for (let i = 0; i < chunks.length; i++) {
         if (!chunks[i]) continue;
-        // 句読点自体の場合は、直前のテキストにドッキング
         if (/[。？！，、\.\?\!,]/.test(chunks[i])) {
           tempBlock += chunks[i];
           textBlocks.push(tempBlock);
@@ -364,20 +491,17 @@
       
       const speechBlocks = textBlocks.map(b => b.trim()).filter(b => b.length > 0);
       
-      // 句読点ごとのブロックを順番にSpeechSynthesisの再生キューへ登録
       speechBlocks.forEach(block => {
         const utterance = new SpeechSynthesisUtterance(block);
         utterance.lang = 'zh-CN';
         utterance.rate = 0.8;
         
-        // ★重要：グローバル配列に保持することで再生中のガベージコレクションを防ぐ
         activeUtterances.push(utterance);
-        
         window.speechSynthesis.speak(utterance);
       });
     }
     
-    // ★ 音声入力を長文対応・トグル停止式に変更した新しい関数
+    // 音声入力を長文対応・トグル停止式に変更した関数
     function toggleSpeechRecognition() {
       const micBtn = document.getElementById('micBtn');
       const userAnswerArea = document.getElementById('userAnswer');
@@ -387,10 +511,9 @@
         return;
       }
       
-      // すでに録音中の場合は「停止ボタン」として機能させ、終了する
       if (isRecording) {
         if (recognitionInstance) {
-          recognitionInstance.stop(); // 録音を終了する（onendが自動的に呼ばれます）
+          recognitionInstance.stop();
         }
         return;
       }
@@ -398,17 +521,16 @@
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       recognitionInstance = new SpeechRecognition();
       
-      // ★ 音声認識プロパティを長文用に最適化
       recognitionInstance.lang = 'zh-CN';
-      recognitionInstance.continuous = true;     // ユーザーが話し終えるまで録音を止めない設定
-      recognitionInstance.interimResults = true;  // 話している途中でも画面に文字を反映させる設定
+      recognitionInstance.continuous = true;
+      recognitionInstance.interimResults = true;
       
-      let baseText = userAnswerArea.value; // すでに何か入力されていた場合、それを消さずに後ろに追記する
+      let baseText = userAnswerArea.value;
       
       recognitionInstance.onstart = function() {
         isRecording = true;
         micBtn.classList.add('recording');
-        micBtn.innerHTML = '⏹️'; // アイコンを「停止（四角）」に変更
+        micBtn.innerHTML = '⏹️';
         micBtn.title = "音声入力を完了して確定する";
         userAnswerArea.placeholder = "音声入力中...（話し終えたら ⏹️ を押してください）";
       };
@@ -425,17 +547,14 @@
           }
         }
         
-        // テキストエリアに「それまで入力されていた文 + 今回確定した音声 + 途中認識中の音声」をリアルタイムに合成して表示
         userAnswerArea.value = baseText + finalTranscript + interimTranscript;
         
-        // 確定した部分がある場合は、ベーステキストを更新して二重追加を防ぐ
         if (finalTranscript) {
           baseText += finalTranscript;
         }
       };
       
       recognitionInstance.onerror = function(event) {
-        // 音が検出されなかったなどの些細なエラーは無視し、それ以外はアラートを表示
         if (event.error !== 'no-speech') {
           alert('音声認識エラー: ' + event.error);
         }
@@ -444,7 +563,7 @@
       recognitionInstance.onend = function() {
         isRecording = false;
         micBtn.classList.remove('recording');
-        micBtn.innerHTML = '🎤'; // アイコンを元に戻す
+        micBtn.innerHTML = '🎤';
         micBtn.title = "音声入力を開始";
         userAnswerArea.placeholder = "中国語で返答を入力... (Enterで送信)";
       };
